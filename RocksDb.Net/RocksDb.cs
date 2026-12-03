@@ -2452,14 +2452,17 @@ public sealed class RocksDb : RocksDbHandle
     /// is inside a batch with <see cref="WriteBatch.Entries"/>.
     /// </para>
     /// <para>
-    /// Only records still in the write-ahead log are visible, so a sequence
-    /// number older than the oldest retained log fails rather than returning
-    /// nothing.
+    /// Only records still in the write-ahead log are visible. A sequence number
+    /// older than the oldest retained log does not reliably fail: the iterator
+    /// can start at the oldest batch still retained instead, which begins
+    /// after the number asked for. Compare each batch's sequence number with
+    /// the one you expect, rather than counting on an exception, to detect
+    /// that records were lost.
     /// </para>
     /// </remarks>
     /// <exception cref="RocksDbException">
-    /// The requested sequence number is no longer available, or reading the log
-    /// failed.
+    /// The requested sequence number has not been written yet, or reading the
+    /// log failed.
     /// </exception>
     public WalIterator GetUpdatesSince(ulong sequenceNumber, WalReadOptions? options = null)
     {

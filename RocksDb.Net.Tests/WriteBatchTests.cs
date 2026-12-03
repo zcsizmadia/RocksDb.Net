@@ -149,6 +149,93 @@ public class WriteBatchTests
     }
 
     [Fact]
+    public void FromData_RebuildsTheBatch()
+    {
+        using var original = new WriteBatch();
+        original.Put("a", "1").Merge("b"u8, "2"u8).Delete("c").DeleteRange("d"u8, "e"u8);
+
+        using WriteBatch copy = WriteBatch.FromData(original.GetData());
+
+        Assert.Equal(original.Count, copy.Count);
+        Assert.Equal(original.GetData(), copy.GetData());
+    }
+
+    /// <summary>
+    /// The rebuilt batch writes what the original would have, into another
+    /// database, which is the point of moving it as bytes.
+    /// </summary>
+    [Fact]
+    public void FromData_WritesIntoAnotherDatabase()
+    {
+        using var source = new TempDb();
+        using var target = new TempDb();
+
+        target.Db.Put("gone", "x");
+
+        byte[] data;
+        using (var batch = new WriteBatch())
+        {
+            batch.Put("kept", "value").Delete("gone");
+            data = batch.GetData();
+        }
+
+        using WriteBatch received = WriteBatch.FromData(data);
+        target.Db.Write(received);
+
+        Assert.Equal("value", target.Db.GetString("kept"));
+        Assert.Null(target.Db.GetString("gone"));
+        Assert.Null(source.Db.GetString("kept"));
+    }
+
+    [Fact]
+    public void FromData_EmptyBatch_RoundTrips()
+    {
+        using var empty = new WriteBatch();
+
+        using WriteBatch copy = WriteBatch.FromData(empty.GetData());
+
+        Assert.Equal(0, copy.Count);
+    }
+
+    /// <summary>
+    /// RocksDb reads the count out of the header without checking the length,
+    /// so data shorter than the header must be refused before it gets there.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(11)]
+    public void FromData_ShorterThanTheHeader_Throws(int length)
+    {
+        Assert.Throws<ArgumentException>("data", () => WriteBatch.FromData(new byte[length]));
+    }
+
+    /// <summary>
+    /// The remarks promise that data which is not a batch fails when it is
+    /// written, not that it is applied in part.
+    /// </summary>
+    [Fact]
+    public void FromData_Garbage_FailsWhenWritten()
+    {
+        using var db = new TempDb();
+
+        byte[] data;
+        using (var batch = new WriteBatch())
+        {
+            batch.Put("key", "value");
+            data = batch.GetData();
+        }
+
+        // Keep the header, which claims one record, and break the record.
+        data.AsSpan(12).Fill(0xFF);
+
+        using WriteBatch broken = WriteBatch.FromData(data);
+
+        Assert.Throws<RocksDbException>(() => db.Db.Write(broken));
+        Assert.Null(db.Db.GetString("key"));
+    }
+
+    [Fact]
     public void Fluent_Chaining_Works()
     {
         using var batch = new WriteBatch();

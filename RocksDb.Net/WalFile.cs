@@ -92,8 +92,9 @@ public sealed class WalReadOptions : RocksDbHandle
 /// <remarks>
 /// Useful for replication and change-data-capture: each step gives the batch and
 /// the sequence number it started at. Only records still present in the WAL are
-/// visible, so a sequence number older than the oldest retained log is an error
-/// rather than an empty result.
+/// visible: started from a sequence number older than the oldest retained log,
+/// the iterator can begin at a later batch without an error, so check each
+/// batch's sequence number against the one you expect.
 /// </remarks>
 public sealed class WalIterator : RocksDbHandle
 {

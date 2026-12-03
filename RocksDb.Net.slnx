@@ -19,6 +19,7 @@
     <Project Path="Samples/MergeOperatorSample/MergeOperatorSample.csproj" />
     <Project Path="Samples/ObservabilitySample/ObservabilitySample.csproj" />
     <Project Path="Samples/ReadOnlyAndSecondarySample/ReadOnlyAndSecondarySample.csproj" />
+    <Project Path="Samples/ReplicationSample/ReplicationSample.csproj" />
     <Project Path="Samples/SnapshotSample/SnapshotSample.csproj" />
     <Project Path="Samples/SstFileWriterSample/SstFileWriterSample.csproj" />
     <Project Path="Samples/TuningAndStatsSample/TuningAndStatsSample.csproj" />

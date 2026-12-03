@@ -8,6 +8,8 @@
   href: writing-callbacks.md
 - name: Compaction filters
   href: compaction-filters.md
+- name: Replication
+  href: replication.md
 - name: Callbacks and exceptions
   href: callbacks.md
 - name: Logging and metrics

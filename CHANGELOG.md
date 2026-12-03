@@ -6,6 +6,27 @@ The package version is `<RocksDbVersion>.<Revision>`, so `11.8.1.1` wraps RocksD
 
 Breaking changes land only when `RocksDbVersion` changes. A revision bump alone, `11.8.1.1` to `11.8.1.2`, never breaks source or binary compatibility. A RocksDb version bump already means a different native library and a required re-test, which is the point at which API cleanup costs least.
 
+## Unreleased
+
+### Added
+
+- **`WriteBatch.FromData`**, which rebuilds a batch from the bytes
+  `GetData` returns, so a batch can cross a process boundary. It refuses data
+  shorter than RocksDb's 12-byte batch header, which RocksDb itself would read
+  past.
+- **A replication guide**, `docs/articles/replication.md`, and
+  **`Samples/ReplicationSample`**: a primary and a replica kept in step by
+  replaying the write-ahead log, using the replica's own sequence number as
+  its position, with a planned switchover.
+
+### Fixed
+
+- **The documentation of `RocksDb.GetUpdatesSince` and `WalIterator`** said
+  that asking for a sequence number older than the retained log fails. It
+  does not reliably fail: the iterator can start at a later batch instead,
+  so each batch's sequence number has to be checked. The exception it does
+  throw is for a sequence number not yet written.
+
 ## 11.14.0.1
 
 Upgrades the native library from RocksDb 11.13.2 to 11.14.0, which added 21 exported C functions and removed none, taking the bindings from 1,770 to 1,791. No export changed signature. Two tickers were added at the end of `Ticker`, `RemoteCompactInputBlobFileCount` and `RemoteCompactBlobResultDeclinedCount`, so no existing value moved. Of the hand-mirrored enums, only `Env::Priority` changed upstream, gaining `READ`, and the wrapper does not mirror it.
