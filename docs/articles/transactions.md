@@ -106,6 +106,8 @@ if (slice is not null)
 
 Dispose it promptly. It pins the block the value came from, and that block cannot leave the block cache until you do.
 
+Outside a transaction, `TransactionDb` has both forms too. `db.MultiGet` and `db.MultiGetPinned` read committed data only and take no locks, so they are the cheap way to read a batch that no transaction needs to see. `MultiGetPinned` reads one column family and returns a `PinnableSlice` per key, each to be disposed as above; pass `sortedInput: true` only when the keys are already in the database's order.
+
 ## Surviving a crash
 
 An ordinary transaction lives in memory. If the process dies before it commits, the work is gone and there is nothing to find afterwards. Two-phase commit changes that. It needs a `TransactionDb`; RocksDb refuses to prepare an optimistic transaction.

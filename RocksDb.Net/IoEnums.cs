@@ -138,6 +138,39 @@ public enum ReadTier
 }
 
 /// <summary>
+/// Which index a read goes through, for tables that carry a user-defined
+/// index next to the standard one. Experimental.
+/// </summary>
+/// <remarks>
+/// Mirrored from <c>ReadOptions::ReadIndex</c> in <c>include/rocksdb/options.h</c>
+/// because the C API declares this parameter as a plain <c>int</c>.
+/// </remarks>
+public enum ReadIndex
+{
+    /// <summary>
+    /// Whatever <see cref="BlockBasedTableOptions.IndexMode"/> chooses: the
+    /// custom index under <see cref="BlockBasedTableIndexMode.CustomDefault"/>
+    /// and <see cref="BlockBasedTableIndexMode.CustomOnly"/>, the standard one
+    /// otherwise. The default.
+    /// </summary>
+    Default = 0,
+
+    /// <summary>
+    /// The standard index, for debugging, comparing the two, or a temporary
+    /// fallback. Under <see cref="BlockBasedTableIndexMode.CustomOnly"/> the
+    /// standard index is a stub, so the read fails rather than returning
+    /// nothing.
+    /// </summary>
+    Builtin = 1,
+
+    /// <summary>
+    /// The custom index where the file has one, and the standard index for
+    /// files that do not, such as older files during a migration.
+    /// </summary>
+    PreferCustom = 2,
+}
+
+/// <summary>
 /// Whether a manual compaction should collect blob-file garbage.
 /// </summary>
 /// <remarks>

@@ -99,6 +99,76 @@ public class ApiGapTests
     }
 
     [Fact]
+    public void TransactionDb_MultiGet_ReadsFlushedAndUnflushedValues_InKeyOrder()
+    {
+        using var dir = new TempDir();
+        using var txnOptions = new TransactionDbOptions();
+        using TransactionDb db = TransactionDb.Open(Create(), txnOptions, dir.Path);
+
+        db.Put("flushed", "1");
+        db.Flush();
+        db.Put("memtable", "2");
+        db.Put("empty", "");
+
+        // Deliberately unsorted, with a duplicate and an absent key, to show the
+        // batched read hands results back in the caller's order.
+        byte[]?[] values = db.MultiGet([
+            "memtable"u8.ToArray(), "absent"u8.ToArray(), "flushed"u8.ToArray(),
+            "empty"u8.ToArray(), "memtable"u8.ToArray()]);
+
+        Assert.Equal("2"u8.ToArray(), values[0]);
+        Assert.Null(values[1]);
+        Assert.Equal("1"u8.ToArray(), values[2]);
+        Assert.Empty(Assert.IsType<byte[]>(values[3]));
+        Assert.Equal("2"u8.ToArray(), values[4]);
+    }
+
+    [Fact]
+    public void TransactionDb_MultiGetPinned_SeesCommittedDataOnly()
+    {
+        using var dir = new TempDir();
+        using var txnOptions = new TransactionDbOptions();
+        using TransactionDb db = TransactionDb.Open(Create(), txnOptions, dir.Path, Families("default", "other"));
+        ColumnFamilyHandle other = db.GetColumnFamily("other");
+
+        db.Put("a", "1", other);
+        db.Put("b", "2", other);
+
+        using Transaction pending = db.BeginTransaction();
+        pending.Put("c", "uncommitted", other);
+
+        PinnableSlice?[] results = db.MultiGetPinned(
+            ["a"u8.ToArray(), "b"u8.ToArray(), "c"u8.ToArray()], other, sortedInput: true);
+        try
+        {
+            Assert.Equal(3, results.Length);
+            Assert.Equal("1"u8.ToArray(), results[0]!.ToArray());
+            Assert.Equal("2"u8.ToArray(), results[1]!.ToArray());
+            Assert.Null(results[2]);
+        }
+        finally
+        {
+            foreach (PinnableSlice? slice in results)
+            {
+                slice?.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public void TransactionDb_MultiGetPinned_HandlesEmptyAndNullArguments()
+    {
+        using var dir = new TempDir();
+        using var txnOptions = new TransactionDbOptions();
+        using TransactionDb db = TransactionDb.Open(Create(), txnOptions, dir.Path);
+        ColumnFamilyHandle cf = db.GetDefaultColumnFamily();
+
+        Assert.Empty(db.MultiGetPinned([], cf));
+        Assert.Throws<ArgumentNullException>(() => db.MultiGetPinned(null!, cf));
+        Assert.Throws<ArgumentNullException>(() => db.MultiGetPinned(["a"u8.ToArray()], null!));
+    }
+
+    [Fact]
     public void TransactionDb_FlushesChosenFamilies_AndCheckpoints()
     {
         using var dir = new TempDir();

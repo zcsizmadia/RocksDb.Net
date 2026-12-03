@@ -29,6 +29,22 @@ public sealed class ImportColumnFamilyOptions : RocksDbHandle
         set => NativeMethods.rocksdb_import_column_family_options_set_move_files(Handle, value ? (byte)1 : (byte)0);
     }
 
+    /// <summary>
+    /// When <c>true</c>, the import fails if any file is already too old for
+    /// the column family to keep without recompacting or deleting it. Default
+    /// is <c>false</c>.
+    /// </summary>
+    /// <remarks>
+    /// The same test as <see cref="IngestExternalFileOptions.RejectTooOldFile"/>,
+    /// using the file creation time from the export metadata, or from the file
+    /// itself when the metadata has none.
+    /// </remarks>
+    public bool RejectTooOldFile
+    {
+        get => NativeMethods.rocksdb_import_column_family_options_get_reject_too_old_file(Handle) != 0;
+        set => NativeMethods.rocksdb_import_column_family_options_set_reject_too_old_file(Handle, value ? (byte)1 : (byte)0);
+    }
+
     protected override void DisposeHandle()
     {
         NativeMethods.rocksdb_import_column_family_options_destroy(Handle);

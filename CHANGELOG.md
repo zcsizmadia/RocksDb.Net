@@ -6,6 +6,74 @@ The package version is `<RocksDbVersion>.<Revision>`, so `11.8.1.1` wraps RocksD
 
 Breaking changes land only when `RocksDbVersion` changes. A revision bump alone, `11.8.1.1` to `11.8.1.2`, never breaks source or binary compatibility. A RocksDb version bump already means a different native library and a required re-test, which is the point at which API cleanup costs least.
 
+## 11.14.0.1
+
+Upgrades the native library from RocksDb 11.13.2 to 11.14.0, which added 21 exported C functions and removed none, taking the bindings from 1,770 to 1,791. No export changed signature. Two tickers were added at the end of `Ticker`, `RemoteCompactInputBlobFileCount` and `RemoteCompactBlobResultDeclinedCount`, so no existing value moved. Of the hand-mirrored enums, only `Env::Priority` changed upstream, gaining `READ`, and the wrapper does not mirror it.
+
+### Breaking changes
+
+None.
+
+### Deprecated
+
+- **`BlockBasedTableOptions.UseUdiAsPrimaryIndex` and `FailIfNoUdiOnOpen`**
+  are `[Obsolete]`, following RocksDb 11.14, which deprecated both in favour of
+  `index_mode`. They still work; set `IndexMode` to
+  `BlockBasedTableIndexMode.CustomDefault` or `StandardRequired` instead. Once
+  `IndexMode` has been set, RocksDb ignores them whichever order they are set
+  in. They will be removed when RocksDb removes their C API.
+
+### Changed
+
+- **`RocksDb.Net.Runtimes` dependency** is `[11.14.0.1, 11.14.1)`.
+- **`TransactionDb.MultiGet` within one column family uses RocksDb 11.14's
+  batched read**, `rocksdb_transactiondb_batched_multi_get_cf`, as
+  `RocksDb.MultiGet` already did. It sorts the keys and reads blocks in
+  batches, and copies each value once, straight from the block cache or
+  memtable, where `rocksdb_transactiondb_multi_get` built a `std::string` and a
+  `malloc` buffer per value first. Results are the same. The cross-family
+  overload is unchanged.
+- **Ingested and imported files keep their recorded creation time** (RocksDb
+  11.14). They used to be aged from the moment they were added; old data can
+  now be due for periodic compaction, or with FIFO compaction for TTL deletion,
+  as soon as it lands. `RejectTooOldFile` below refuses such files instead.
+- **Asynchronous reads are charged to the rate limiter** (RocksDb 11.14).
+  With `ReadOptions.AsyncIo`, `MultiGet` and iterator prefetching now count
+  against `DbOptions.RateLimiter` at `ReadOptions.RateLimiterPriority`, as
+  synchronous reads already did.
+
+### Added
+
+- **`TransactionDb.MultiGetPinned`**, the batched copy-free read outside a
+  transaction, the counterpart of `RocksDb.MultiGetPinned`.
+- **`BlockBasedTableOptions.IndexMode`** and the
+  **`BlockBasedTableIndexMode`** enum (experimental in RocksDb): which indexes
+  an SST is built with when a user-defined index factory is configured, and
+  which one reads use by default.
+- **`ReadOptions.ReadIndex`** and the **`ReadIndex`** enum (experimental in
+  RocksDb): the per-read override of that choice.
+  `SetTableIndexFactoryFromString` sets it to `PreferCustom` and
+  `ClearTableIndexFactory` back to `Default`, as RocksDb does.
+- **`TableProperties.StandardIndexIsStub`**, true for a file written under
+  `BlockBasedTableIndexMode.CustomOnly`.
+- **`IngestExternalFileOptions.RejectTooOldFile`** and
+  **`ImportColumnFamilyOptions.RejectTooOldFile`**, which fail the operation
+  rather than add a file already older than `PeriodicCompactionSeconds`, or
+  for FIFO compaction `Ttl`, allows.
+- **`CompactRangeOptions.SkipMissingBlobFiles`**, an offline repair that
+  discards values referencing blob files missing from the database's metadata.
+
+### Not wrapped
+
+The rest of the new C API is reachable from `NativeMethods` only: the
+separate remote-compaction pool option and its job-info flags (this library
+does not expose remote compaction), and the trace option
+`include_read_write_options` (it does not expose tracing). RocksDb 11.14's
+`mutex_hold_log_threshold_us` has no C setter but can be set through
+`RocksDb.SetDbOptions`. Split and merge, live tuning,
+`CompactionFilter::GetMergeOrder` and the new SST provenance metadata have no
+C API yet.
+
 ## 11.13.2.1
 
 Upgrades the native library from RocksDb 11.12.0 to 11.13.2, which added two exported C functions and removed none, taking the bindings from 1,768 to 1,770. No export changed signature, no ticker or histogram was added or retired, and none of the hand-mirrored enums changed upstream.

@@ -387,6 +387,51 @@ internal static unsafe partial class NativeMethods
     }
 
     /// <summary>
+    /// Copies every pinned slice a batched read left in
+    /// <paramref name="batch"/> into a managed array, destroying each, then
+    /// throws for the first per-key error, if any.
+    /// </summary>
+    /// <remarks>
+    /// The <see cref="CopyAndFreeBatch"/> counterpart for the reads that leave a
+    /// <c>rocksdb_pinnableslice_t</c> per value found rather than a
+    /// <c>malloc</c> buffer. Every slice is destroyed and every error message
+    /// freed whatever happens, including a copy that throws part-way.
+    /// </remarks>
+    internal static byte[]?[] CopyAndDestroyPinnedBatch(in NativeKeyBatch batch)
+    {
+        var results = new byte[]?[batch.Count];
+        Exception? copyFailure = null;
+
+        for (int i = 0; i < batch.Count; i++)
+        {
+            try
+            {
+                results[i] = CopyPinnedAndDestroy(batch.Values[i]);
+            }
+            catch (Exception e)
+            {
+                copyFailure ??= e;
+            }
+        }
+
+        if (copyFailure is not null)
+        {
+            for (int i = 0; i < batch.Count; i++)
+            {
+                if (batch.Errors[i] != nint.Zero)
+                {
+                    rocksdb_free(batch.Errors[i]);
+                }
+            }
+
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(copyFailure);
+        }
+
+        ThrowFirstError(batch.Errors, batch.Count);
+        return results;
+    }
+
+    /// <summary>
     /// Reads a native UTF-8 string pointer (not owned) into a managed string.
     /// </summary>
     internal static string? PtrToStringUTF8(byte* ptr, nuint len)

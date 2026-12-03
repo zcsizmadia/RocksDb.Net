@@ -165,6 +165,30 @@ public class ReadOptionsPropertyTests
         opts.ClearTableIndexFactory();
     }
 
+    [Theory]
+    [InlineData(ReadIndex.Default)]
+    [InlineData(ReadIndex.Builtin)]
+    [InlineData(ReadIndex.PreferCustom)]
+    public void ReadIndex_RoundTrips(ReadIndex value)
+    {
+        using var opts = new ReadOptions();
+        Assert.Equal(ReadIndex.Default, opts.ReadIndex);
+
+        opts.ReadIndex = value;
+        Assert.Equal(value, opts.ReadIndex);
+    }
+
+    [Fact]
+    public void ClearTableIndexFactory_ResetsReadIndex()
+    {
+        using var opts = new ReadOptions();
+
+        opts.ReadIndex = ReadIndex.PreferCustom;
+        opts.ClearTableIndexFactory();
+
+        Assert.Equal(ReadIndex.Default, opts.ReadIndex);
+    }
+
     // ── Table filter ─────────────────────────────────────────────────────────
 
     [Fact]

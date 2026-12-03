@@ -92,6 +92,24 @@ public class MirroredEnumTests
             ("HashSearch", 1),
             ("TwoLevelIndexSearch", 2));
 
+    /// <summary>From the <c>rocksdb_block_based_table_index_mode_*</c> block.</summary>
+    [Fact]
+    public void BlockBasedTableIndexMode_MatchesTheCApi()
+        => NativeEnum.AssertExactly<BlockBasedTableIndexMode>(
+            ("StandardOnly", 0),
+            ("StandardDefault", 1),
+            ("CustomDefault", 2),
+            ("CustomOnly", 3),
+            ("StandardRequired", 4));
+
+    /// <summary>From the <c>rocksdb_readoptions_read_index_*</c> block.</summary>
+    [Fact]
+    public void ReadIndex_MatchesTheCApi()
+        => NativeEnum.AssertExactly<ReadIndex>(
+            ("Default", 0),
+            ("Builtin", 1),
+            ("PreferCustom", 2));
+
     /// <summary>From the <c>rocksdb_block_based_table_data_block_index_type_*</c> block.</summary>
     [Fact]
     public void DataBlockIndexType_MatchesTheCApi()

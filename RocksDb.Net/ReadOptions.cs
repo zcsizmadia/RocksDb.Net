@@ -442,8 +442,33 @@ public sealed class ReadOptions : RocksDbHandle
     }
 
     /// <summary>
+    /// Which index this read goes through, overriding
+    /// <see cref="BlockBasedTableOptions.IndexMode"/>. Experimental.
+    /// </summary>
+    /// <remarks>
+    /// Default is <see cref="RocksDbNet.ReadIndex.Default"/>.
+    /// <see cref="SetTableIndexFactoryFromString"/> sets this to
+    /// <see cref="RocksDbNet.ReadIndex.PreferCustom"/>, and
+    /// <see cref="ClearTableIndexFactory"/> back to
+    /// <see cref="RocksDbNet.ReadIndex.Default"/>, so set it after either of
+    /// them. Selecting a factory is no longer needed to read through the
+    /// custom index; this alone does it.
+    /// </remarks>
+    public ReadIndex ReadIndex
+    {
+        get => (ReadIndex)NativeMethods.rocksdb_readoptions_get_read_index(Handle);
+        set => NativeMethods.rocksdb_readoptions_set_read_index(Handle, (int)value);
+    }
+
+    /// <summary>
     /// Selects a user-defined index factory by its RocksDb configuration string.
     /// </summary>
+    /// <remarks>
+    /// Also sets <see cref="ReadIndex"/> to
+    /// <see cref="RocksDbNet.ReadIndex.PreferCustom"/>, replacing any value set
+    /// before; and a read through the custom index then fails if the file's
+    /// custom index was built by a factory of a different name.
+    /// </remarks>
     /// <exception cref="RocksDbException">The string does not name a known factory.</exception>
     public unsafe ReadOptions SetTableIndexFactoryFromString(string value)
     {
@@ -457,7 +482,10 @@ public sealed class ReadOptions : RocksDbHandle
         return this;
     }
 
-    /// <summary>Removes any user-defined index factory from these options.</summary>
+    /// <summary>
+    /// Removes any user-defined index factory from these options, and resets
+    /// <see cref="ReadIndex"/> to <see cref="RocksDbNet.ReadIndex.Default"/>.
+    /// </summary>
     public ReadOptions ClearTableIndexFactory()
     {
         NativeMethods.rocksdb_readoptions_clear_table_index_factory(Handle);

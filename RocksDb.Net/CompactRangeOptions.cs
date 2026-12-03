@@ -81,6 +81,31 @@ public sealed class CompactRangeOptions : RocksDbHandle
     }
 
     /// <summary>
+    /// If true, values that reference blob files missing from the database's
+    /// metadata are discarded rather than failing the compaction. Default is
+    /// false.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// An offline repair for after a best-efforts recovery, and it
+    /// deliberately loses data: a lost value becomes a deletion, and a
+    /// wide-column entity keeps only the columns still available. It checks the
+    /// metadata, not the disk, so a file missing from disk but still listed is
+    /// not detected.
+    /// </para>
+    /// <para>
+    /// Applies to this compaction only, rewrites the selected files including
+    /// bottommost ones, and always runs locally. FIFO compaction and the legacy
+    /// stacked BlobDB are not supported.
+    /// </para>
+    /// </remarks>
+    public bool SkipMissingBlobFiles
+    {
+        get => NativeMethods.rocksdb_compactoptions_get_skip_missing_blob_files(Handle) != 0;
+        set => NativeMethods.rocksdb_compactoptions_set_skip_missing_blob_files(Handle, value ? (byte)1 : (byte)0);
+    }
+
+    /// <summary>
     /// Which of the configured database paths the output is written to, by
     /// index. Default is zero, the first path.
     /// </summary>

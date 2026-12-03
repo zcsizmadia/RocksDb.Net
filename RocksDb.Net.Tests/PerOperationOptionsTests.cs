@@ -189,6 +189,19 @@ public class PerOperationOptionsTests
         Assert.Equal(0.5, opts.BlobGarbageCollectionAgeCutoff);
     }
 
+    [Fact]
+    public void CompactRangeOptions_SkipMissingBlobFiles_GetSet()
+    {
+        using var opts = new CompactRangeOptions();
+        Assert.False(opts.SkipMissingBlobFiles);
+
+        opts.SkipMissingBlobFiles = true;
+        Assert.True(opts.SkipMissingBlobFiles);
+
+        opts.SkipMissingBlobFiles = false;
+        Assert.False(opts.SkipMissingBlobFiles);
+    }
+
     // ── WaitForCompactOptions ────────────────────────────────────────────────
 
     [Fact]
@@ -227,7 +240,8 @@ public class PerOperationOptionsTests
             (nameof(opts.VerifyFileChecksum), (o, v) => o.VerifyFileChecksum = v, o => o.VerifyFileChecksum),
             (nameof(opts.FillCache), (o, v) => o.FillCache = v, o => o.FillCache),
             (nameof(opts.PrefetchLmaxIndexAndFilterBlocks), (o, v) => o.PrefetchLmaxIndexAndFilterBlocks = v, o => o.PrefetchLmaxIndexAndFilterBlocks),
-            (nameof(opts.AllowDbGeneratedFiles), (o, v) => o.AllowDbGeneratedFiles = v, o => o.AllowDbGeneratedFiles));
+            (nameof(opts.AllowDbGeneratedFiles), (o, v) => o.AllowDbGeneratedFiles = v, o => o.AllowDbGeneratedFiles),
+            (nameof(opts.RejectTooOldFile), (o, v) => o.RejectTooOldFile = v, o => o.RejectTooOldFile));
     }
 
     [Fact]
@@ -291,6 +305,18 @@ public class PerOperationOptionsTests
 
         Assert.Throws<RocksDbException>(() =>
             db.Db.SetDbOptions(new Dictionary<string, string> { ["write_buffer_size"] = "131072" }));
+    }
+
+    /// <summary>
+    /// RocksDb 11.14's mutex-hold logging threshold has no C setter; this is
+    /// the route the changelog points to, so it must be accepted at runtime.
+    /// </summary>
+    [Fact]
+    public void SetDbOptions_AcceptsMutexHoldLogThreshold()
+    {
+        using var db = new TempDb();
+
+        db.Db.SetDbOptions(new Dictionary<string, string> { ["mutex_hold_log_threshold_us"] = "1000" });
     }
 
     [Fact]

@@ -316,9 +316,65 @@ public class BlockBasedTableOptionsPropertyTests
             (nameof(opts.EnableIndexCompression), (o, v) => o.EnableIndexCompression = v, o => o.EnableIndexCompression),
             (nameof(opts.VerifyCompression), (o, v) => o.VerifyCompression = v, o => o.VerifyCompression),
             (nameof(opts.DetectFilterConstructCorruption), (o, v) => o.DetectFilterConstructCorruption = v, o => o.DetectFilterConstructCorruption),
-            (nameof(opts.DecouplePartitionedFilters), (o, v) => o.DecouplePartitionedFilters = v, o => o.DecouplePartitionedFilters),
+            (nameof(opts.DecouplePartitionedFilters), (o, v) => o.DecouplePartitionedFilters = v, o => o.DecouplePartitionedFilters));
+    }
+
+#pragma warning disable CS0618 // The deprecated UDI options are what is under test.
+    [Fact]
+    public void DeprecatedUdiProperties_RoundTrip()
+    {
+        using var opts = new BlockBasedTableOptions();
+
+        BoolProperty.AssertRoundTripsIndependently(
+            opts,
             (nameof(opts.UseUdiAsPrimaryIndex), (o, v) => o.UseUdiAsPrimaryIndex = v, o => o.UseUdiAsPrimaryIndex),
             (nameof(opts.FailIfNoUdiOnOpen), (o, v) => o.FailIfNoUdiOnOpen = v, o => o.FailIfNoUdiOnOpen));
+    }
+
+    [Fact]
+    public void IndexMode_ReportsWhatTheDeprecatedOptionsResolveTo()
+    {
+        using var opts = new BlockBasedTableOptions();
+        Assert.Equal(BlockBasedTableIndexMode.StandardDefault, opts.IndexMode);
+
+        opts.FailIfNoUdiOnOpen = true;
+        Assert.Equal(BlockBasedTableIndexMode.StandardRequired, opts.IndexMode);
+
+        opts.UseUdiAsPrimaryIndex = true;
+        Assert.Equal(BlockBasedTableIndexMode.CustomDefault, opts.IndexMode);
+
+        opts.UseUdiAsPrimaryIndex = false;
+        opts.FailIfNoUdiOnOpen = false;
+        Assert.Equal(BlockBasedTableIndexMode.StandardDefault, opts.IndexMode);
+    }
+
+    [Fact]
+    public void IndexMode_WinsOverTheDeprecatedOptions_InEitherOrder()
+    {
+        using var opts = new BlockBasedTableOptions();
+
+        opts.UseUdiAsPrimaryIndex = true;
+        opts.IndexMode = BlockBasedTableIndexMode.StandardOnly;
+        Assert.Equal(BlockBasedTableIndexMode.StandardOnly, opts.IndexMode);
+
+        opts.UseUdiAsPrimaryIndex = true;
+        opts.FailIfNoUdiOnOpen = true;
+        Assert.Equal(BlockBasedTableIndexMode.StandardOnly, opts.IndexMode);
+    }
+#pragma warning restore CS0618
+
+    [Theory]
+    [InlineData(BlockBasedTableIndexMode.StandardOnly)]
+    [InlineData(BlockBasedTableIndexMode.StandardDefault)]
+    [InlineData(BlockBasedTableIndexMode.CustomDefault)]
+    [InlineData(BlockBasedTableIndexMode.CustomOnly)]
+    [InlineData(BlockBasedTableIndexMode.StandardRequired)]
+    public void IndexMode_RoundTrips(BlockBasedTableIndexMode mode)
+    {
+        using var opts = new BlockBasedTableOptions();
+
+        opts.IndexMode = mode;
+        Assert.Equal(mode, opts.IndexMode);
     }
 
     [Fact]

@@ -412,7 +412,10 @@ public sealed class TransactionDb : RocksDbHandle
     /// to lock what was read.
     /// </remarks>
     public byte[]?[] MultiGet(IReadOnlyList<byte[]> keys, ReadOptions? options = null)
-        => MultiGetCore(keys, columnFamilies: null, options);
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        return MultiGetSingleFamily(keys, GetDefaultColumnFamily(), options);
+    }
 
     /// <summary>Reads several keys from <paramref name="cf"/> in one call.</summary>
     /// <inheritdoc cref="MultiGet(IReadOnlyList{byte[]}, ReadOptions?)" path="/returns"/>
@@ -421,11 +424,106 @@ public sealed class TransactionDb : RocksDbHandle
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(cf);
+        return MultiGetSingleFamily(keys, cf, options);
+    }
 
-        nint[] handles = new nint[keys.Count];
-        Array.Fill(handles, cf.Handle);
+    /// <summary>
+    /// Reads several keys from <paramref name="cf"/> in one call, outside any
+    /// transaction, without copying the values into managed memory.
+    /// </summary>
+    /// <param name="keys">The keys to read.</param>
+    /// <param name="cf">The column family to read from.</param>
+    /// <param name="sortedInput">
+    /// Set this when <paramref name="keys"/> is already in the database's sort
+    /// order, which lets RocksDb skip sorting them. Passing
+    /// <see langword="true"/> for unsorted keys gives wrong results, so leave it
+    /// alone unless the order is guaranteed.
+    /// </param>
+    /// <param name="options">Read options, or <see langword="null"/> for the defaults.</param>
+    /// <returns>
+    /// One entry per key, <see langword="null"/> where the key was absent. Every
+    /// non-null entry must be disposed; see <see cref="PinnableSlice"/>.
+    /// </returns>
+    /// <remarks>
+    /// The batched counterpart to
+    /// <see cref="GetPinned(ReadOnlySpan{byte}, ColumnFamilyHandle, ReadOptions?)"/>,
+    /// and like <see cref="MultiGet(IReadOnlyList{byte[]}, ReadOptions?)"/> it
+    /// sees committed data only and takes no locks. RocksDb offers this only per
+    /// column family, so there is no cross-family or default-family overload.
+    /// </remarks>
+    public unsafe PinnableSlice?[] MultiGetPinned(
+        IReadOnlyList<byte[]> keys, ColumnFamilyHandle cf, bool sortedInput = false, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(cf);
 
-        return MultiGetCore(keys, handles, options);
+        int n = keys.Count;
+        if (n == 0)
+        {
+            return [];
+        }
+
+        using var batch = new NativeKeyBatch(keys);
+        BatchedMultiGet(batch, cf, sortedInput, options);
+
+        // Wrap everything before throwing, so a failure in one key does not leak
+        // the slices RocksDb allocated for the others.
+        var results = new PinnableSlice?[n];
+        for (int i = 0; i < n; i++)
+        {
+            if (batch.Values[i] != nint.Zero)
+            {
+                results[i] = new PinnableSlice(batch.Values[i], this);
+            }
+        }
+
+        try
+        {
+            NativeMethods.ThrowFirstError(batch.Errors, n);
+        }
+        catch
+        {
+            foreach (PinnableSlice? slice in results)
+            {
+                slice?.Dispose();
+            }
+
+            throw;
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Reads keys that all come from one column family through RocksDb's
+    /// batched read (RocksDb 11.14), which sorts the keys and reads blocks in
+    /// batches, and leaves one copy per value rather than the three
+    /// <c>rocksdb_transactiondb_multi_get</c> makes.
+    /// </summary>
+    private byte[]?[] MultiGetSingleFamily(IReadOnlyList<byte[]> keys, ColumnFamilyHandle cf, ReadOptions? options)
+    {
+        if (keys.Count == 0)
+        {
+            return [];
+        }
+
+        using var batch = new NativeKeyBatch(keys);
+        BatchedMultiGet(batch, cf, sortedInput: false, options);
+        return NativeMethods.CopyAndDestroyPinnedBatch(batch);
+    }
+
+    /// <summary>
+    /// Runs <c>rocksdb_transactiondb_batched_multi_get_cf</c> over
+    /// <paramref name="batch"/>, leaving a pinned slice or zero in each value
+    /// slot.
+    /// </summary>
+    private unsafe void BatchedMultiGet(in NativeKeyBatch batch, ColumnFamilyHandle cf, bool sortedInput, ReadOptions? options)
+    {
+        NativeMethods.rocksdb_transactiondb_batched_multi_get_cf(Handle, (options ?? _defaultReadOptions).Handle,
+            cf.Handle, (nuint)batch.Count, batch.Keys, batch.KeySizes, batch.Values, (byte**)batch.Errors,
+            sortedInput ? (byte)1 : (byte)0);
+        GC.KeepAlive(options);
+        GC.KeepAlive(cf);
     }
 
     /// <summary>
@@ -459,10 +557,10 @@ public sealed class TransactionDb : RocksDbHandle
     }
 
     /// <summary>
-    /// Shared implementation. A null <paramref name="columnFamilies"/> reads from
-    /// the default family; otherwise it holds one handle per key.
+    /// Reads keys that each name their own column family, one handle per key in
+    /// <paramref name="columnFamilies"/>.
     /// </summary>
-    private unsafe byte[]?[] MultiGetCore(IReadOnlyList<byte[]> keys, nint[]? columnFamilies, ReadOptions? options)
+    private unsafe byte[]?[] MultiGetCore(IReadOnlyList<byte[]> keys, nint[] columnFamilies, ReadOptions? options)
     {
         ArgumentNullException.ThrowIfNull(keys);
 
@@ -476,20 +574,9 @@ public sealed class TransactionDb : RocksDbHandle
         nint opts = (options ?? _defaultReadOptions).Handle;
 
         fixed (nint* cfp = columnFamilies)
-        {
-            if (columnFamilies is null)
-            {
-                NativeMethods.rocksdb_transactiondb_multi_get(
-                    Handle, opts, (nuint)n, batch.Keys, batch.KeySizes,
-                    (byte**)batch.Values, batch.ValueSizes, (byte**)batch.Errors);
-            }
-            else
-            {
-                NativeMethods.rocksdb_transactiondb_multi_get_cf(
-                    Handle, opts, cfp, (nuint)n, batch.Keys, batch.KeySizes,
-                    (byte**)batch.Values, batch.ValueSizes, (byte**)batch.Errors);
-            }
-        }
+            NativeMethods.rocksdb_transactiondb_multi_get_cf(
+                Handle, opts, cfp, (nuint)n, batch.Keys, batch.KeySizes,
+                (byte**)batch.Values, batch.ValueSizes, (byte**)batch.Errors);
 
         GC.KeepAlive(options);
         return NativeMethods.CopyAndFreeBatch(batch);
