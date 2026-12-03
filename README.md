@@ -42,7 +42,7 @@ A modern C# wrapper for [RocksDb](https://rocksdb.org/), the high-performance em
 **rocksdb-sharp is the better fit if you need:**
 
 - .NET Framework or netstandard;
-- built-in WAL replication and Raft clustering.
+- built-in WAL replication, planned switchover and Raft clustering.
 
 **This library targets .NET 8 and later, and is the better fit for:**
 

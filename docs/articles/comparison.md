@@ -1,35 +1,35 @@
 # Compared with rocksdb-sharp
 
-There are two maintained RocksDb bindings for .NET: this one, and [rocksdb-sharp](https://github.com/curiosity-ai/rocksdb-sharp), published on NuGet as [`RocksDB`](https://www.nuget.org/packages/RocksDB). Both wrap the same native library through the RocksDb C API, and both currently ship RocksDb 11.8.1. They make different trade-offs, and depending on what you need, either one can be the better choice. This page sets out the differences so you can decide.
+There are two maintained RocksDb bindings for .NET: this one, and [rocksdb-sharp](https://github.com/curiosity-ai/rocksdb-sharp), published on NuGet as [`RocksDB`](https://www.nuget.org/packages/RocksDB). Both wrap the same native library through the RocksDb C API, and both follow RocksDb releases closely. They make different trade-offs, and depending on what you need, either one can be the better choice. This page sets out the differences so you can decide.
 
-It reflects both projects as of October 2026: RocksDb.Net 11.8.1.3 and `RocksDB` 11.8.1.5032. rocksdb-sharp is actively developed, so check its repository for anything that may have changed since.
+It reflects both projects as of December 2026: RocksDb.Net 11.14.0.1, on RocksDb 11.14.0, and `RocksDB` 11.12.0.7641, on RocksDb 11.12.0 (its repository has moved to 11.14.0, which is not yet on NuGet). rocksdb-sharp is actively developed, so check its repository for anything that may have changed since.
 
 ## At a glance
 
 | | RocksDb.Net | rocksdb-sharp |
 | --- | --- | --- |
-| Target frameworks | .NET 8, 10 | netstandard2.0 and 2.1, netcoreapp3.1, .NET 5 to 10 |
+| Target frameworks | .NET 8, 10 | netstandard2.0 and 2.1, netcoreapp3.1, .NET 5 to 11 |
 | .NET Framework | No | Yes, through netstandard2.0 |
 | NativeAOT and trimming | Supported; CI publishes and runs AOT samples | Not possible: the bindings are generated at run time with `Reflection.Emit` |
 | How the bindings are made | Generated from `c.h` at build time as `LibraryImport` declarations | One class generated at run time, loaded through `dlopen` or `LoadLibrary` |
-| Native libraries | Separate `RocksDb.Net.Runtimes` package, pinned to the RocksDb version | Included in the one package |
+| Native libraries | Separate `RocksDb.Net.Runtimes` package, pinned to the RocksDb version | Included in the one package, which depends on `ZstdSharp.Port` |
 | Windows | x64, x86, arm64 | x64; 32-bit is refused at load |
 | Linux | x64, arm64, both glibc and musl | x64, arm64, both glibc and musl; a jemalloc build for x64 |
 | macOS | x64, arm64 | x64, arm64 |
 | Version number | `<RocksDb version>.<revision>`; a revision never breaks callers, and packing checks that against the last release | `<RocksDb version>.<build number>`; no stated compatibility policy |
-| Replication | None built in | WAL streaming replication and Raft clustering, in the library |
+| Replication | None built in | WAL streaming replication, planned switchover (a prototype) and Raft clustering, in the library |
 
 ## Where rocksdb-sharp is the better fit
 
 **You need .NET Framework, or an older .NET.** This library targets .NET 8 and later only, and makes no attempt at netstandard. If your application is on .NET Framework, rocksdb-sharp is the one that runs there.
 
-**You want replication.** rocksdb-sharp includes primary-to-replica replication that streams the write-ahead log, and a Raft layer on top of it for leader election and quorum commit. These are rocksdb-sharp's own C# code, not RocksDb features. They are built on stable RocksDb primitives: reading the WAL with `GetUpdatesSince`, checkpoints, and replaying write batches. They are also recent: replication was added in February 2026 and clustering in May 2026, so judge their maturity by their history rather than by the library's age. This library exposes the same primitives, `GetUpdatesSince` among them, but leaves replication to you. RocksDb itself has no replication or consensus. The nearest thing it offers is the `OpenAsFollower` API, which RocksDb's header marks as experimental. The C API has its tuning options but not the call that opens a follower, so neither library can offer it.
+**You want replication.** rocksdb-sharp includes primary-to-replica replication that streams the write-ahead log, and a Raft layer on top of it for leader election and quorum commit. These are rocksdb-sharp's own C# code, not RocksDb features. They are built on stable RocksDb primitives: reading the WAL with `GetUpdatesSince`, checkpoints, and replaying write batches. They are also recent: replication was added in February 2026 and clustering in May 2026, so judge their maturity by their history rather than by the library's age. Since October 2026 it also has a prototype of planned switchover, which hands the primary role to a replica without losing an acknowledged write, so that a primary and replica pair can be upgraded one node at a time. This library exposes the same primitives, `GetUpdatesSince` among them, but leaves replication to you. RocksDb itself has no replication or consensus. The nearest thing it offers is the `OpenAsFollower` API, which RocksDb's header marks as experimental. The C API has its tuning options but not the call that opens a follower, so neither library can offer it.
 
 **You want one package and a long track record.** rocksdb-sharp goes back to an original binding from 2016, and the `RocksDB` package has millions of downloads. Its natives come inside the package, including a jemalloc build for Linux x64, and its build pipeline rebuilds them for each new RocksDb release.
 
 ## Where this library is the better fit
 
-**NativeAOT and trimming.** The bindings are compile-time `LibraryImport` declarations, callbacks are `[UnmanagedCallersOnly]` function pointers, and the library uses no reflection. CI publishes samples with `PublishAot=true` and runs them, including a managed merge operator. rocksdb-sharp builds its binding class with `Reflection.Emit` at start-up, which NativeAOT cannot do.
+**NativeAOT and trimming.** The bindings are compile-time `LibraryImport` declarations, every callback is an `[UnmanagedCallersOnly]` function pointer, and the library uses no reflection. CI publishes samples with `PublishAot=true` and runs them, including a managed merge operator. rocksdb-sharp builds its binding class with `Reflection.Emit` at start-up, which NativeAOT cannot do. Its comparator also uses `[UnmanagedCallersOnly]` function pointers on .NET 5 and later, but its other callbacks, merge operators among them, are delegates.
 
 **A larger idiomatic API.** Both bind most of the C API, but rocksdb-sharp's object model stops earlier, so for transactions and backups you work with the raw native functions. Here these all have wrapper classes:
 
@@ -62,7 +62,7 @@ Several of these protections exist because a test reproduced the crash they prev
 
 ## Moving from rocksdb-sharp
 
-The two APIs look alike at the top level, and the same database files work with both, since both run RocksDb 11.8.1. The differences you will meet first:
+The two APIs look alike at the top level, and the same database files work with both, as long as the RocksDb version you open them with is not older than the one that last wrote them. The differences you will meet first:
 
 | rocksdb-sharp | RocksDb.Net |
 | --- | --- |
