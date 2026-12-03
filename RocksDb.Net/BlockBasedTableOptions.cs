@@ -128,6 +128,64 @@ public enum IndexShortening
 }
 
 /// <summary>
+/// How a user-defined (custom) index relates to the standard index selected
+/// by <see cref="BlockBasedTableOptions.IndexType"/>: which are built, and
+/// which one reads use by default. Experimental.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Mirrored from <c>BlockBasedTableOptions::IndexMode</c> in
+/// <c>include/rocksdb/table.h</c> because the C API declares this parameter as a
+/// plain <c>int</c>. The numbers are not in migration order:
+/// <see cref="StandardRequired"/> was added last and kept the older values
+/// stable.
+/// </para>
+/// <para>
+/// RocksDb's recommended migration path, each step producing files the next
+/// can read, is <see cref="StandardDefault"/>, <see cref="StandardRequired"/>,
+/// <see cref="CustomDefault"/>, <see cref="CustomOnly"/>.
+/// <see cref="CustomDefault"/> and <see cref="CustomOnly"/> need a factory set
+/// with <see cref="BlockBasedTableOptions.SetUserDefinedIndexFactoryFromString"/>,
+/// and do not work with a partitioned index or partitioned filters.
+/// </para>
+/// </remarks>
+public enum BlockBasedTableIndexMode
+{
+    /// <summary>
+    /// Only the standard index is built and used; a configured factory is
+    /// ignored.
+    /// </summary>
+    StandardOnly = 0,
+
+    /// <summary>
+    /// Both indexes are built and reads use the standard one. A file without
+    /// the custom index opens with a warning. The default, and identical to
+    /// <see cref="StandardOnly"/> when no factory is configured.
+    /// </summary>
+    StandardDefault = 1,
+
+    /// <summary>
+    /// Both indexes are built and every read, including compaction and checksum
+    /// verification, goes through the custom one. The standard index stays
+    /// as a fallback for rollback.
+    /// </summary>
+    CustomDefault = 2,
+
+    /// <summary>
+    /// Only the custom index is built; the standard index is a stub. Needs
+    /// <see cref="BlockBasedTableOptions.FormatVersion"/> 6 or later, and
+    /// rolling back means compacting under <see cref="CustomDefault"/> first.
+    /// </summary>
+    CustomOnly = 3,
+
+    /// <summary>
+    /// Reads as <see cref="StandardDefault"/> does, but opening a file that
+    /// lacks the custom index fails when a factory is configured.
+    /// </summary>
+    StandardRequired = 4,
+}
+
+/// <summary>
 /// Whether newly written blocks are inserted into the block cache before anyone
 /// reads them.
 /// </summary>
@@ -538,9 +596,39 @@ public sealed class BlockBasedTableOptions : RocksDbHandle
     }
 
     /// <summary>
+    /// Which indexes an SST is written with when a user-defined index factory
+    /// is configured, and which one reads use by default. Experimental.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Default is <see cref="BlockBasedTableIndexMode.StandardDefault"/>, which
+    /// with no factory configured behaves exactly like
+    /// <see cref="BlockBasedTableIndexMode.StandardOnly"/>.
+    /// <see cref="ReadOptions.ReadIndex"/> overrides the read choice per read.
+    /// </para>
+    /// <para>
+    /// The getter reports the effective mode, which is what the deprecated
+    /// <see cref="UseUdiAsPrimaryIndex"/> and <see cref="FailIfNoUdiOnOpen"/>
+    /// resolve to until this is set. Once set, it wins over both of them
+    /// whichever order they are set in, and setting it clears them.
+    /// </para>
+    /// </remarks>
+    public BlockBasedTableIndexMode IndexMode
+    {
+        get => (BlockBasedTableIndexMode)NativeMethods.rocksdb_block_based_options_get_index_mode(Handle);
+        set => NativeMethods.rocksdb_block_based_options_set_index_mode(Handle, (int)value);
+    }
+
+    /// <summary>
     /// If true, a configured user-defined index is used as the primary index
     /// rather than as an extra one.
     /// </summary>
+    /// <remarks>
+    /// Deprecated by RocksDb 11.14 in favour of <see cref="IndexMode"/>, where
+    /// this is <see cref="BlockBasedTableIndexMode.CustomDefault"/>. Ignored
+    /// once <see cref="IndexMode"/> has been set.
+    /// </remarks>
+    [Obsolete("Deprecated by RocksDb 11.14. Set IndexMode to BlockBasedTableIndexMode.CustomDefault instead.")]
     public bool UseUdiAsPrimaryIndex
     {
         get => NativeMethods.rocksdb_block_based_options_get_use_udi_as_primary_index(Handle) != 0;
@@ -551,6 +639,12 @@ public sealed class BlockBasedTableOptions : RocksDbHandle
     /// If true, opening a file that has no user-defined index fails instead of
     /// falling back to the built-in index.
     /// </summary>
+    /// <remarks>
+    /// Deprecated by RocksDb 11.14 in favour of <see cref="IndexMode"/>, where
+    /// this is <see cref="BlockBasedTableIndexMode.StandardRequired"/>. Ignored
+    /// once <see cref="IndexMode"/> has been set.
+    /// </remarks>
+    [Obsolete("Deprecated by RocksDb 11.14. Set IndexMode to BlockBasedTableIndexMode.StandardRequired instead.")]
     public bool FailIfNoUdiOnOpen
     {
         get => NativeMethods.rocksdb_block_based_options_get_fail_if_no_udi_on_open(Handle) != 0;

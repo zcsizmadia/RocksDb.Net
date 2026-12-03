@@ -36,7 +36,7 @@ The generator takes no arguments in normal use. It reads the version from
 `Directory.Build.props`, downloads `include/rocksdb/c.h` and
 `include/rocksdb/statistics.h` at that tag, and writes
 `RocksDb.Net/Native/NativeMethods.g.cs` and
-`RocksDb.Net/Native/StatisticsEnums.g.cs`, printing what it is doing and where.
+`RocksDb.Net/StatisticsEnums.g.cs`, printing what it is doing and where.
 `--version` and `--project` override the defaults if needed.
 
 Upstream does not always tag in three parts: 11.12.0 is tagged `v11.12`. The

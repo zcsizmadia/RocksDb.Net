@@ -47,6 +47,13 @@ public sealed record TableProperties
     /// <summary>Whether a user-defined index is the primary index for this file.</summary>
     public bool UdiIsPrimaryIndex { get; init; }
 
+    /// <summary>
+    /// Whether the standard index in this file is only a stub, because it was
+    /// written under <see cref="BlockBasedTableIndexMode.CustomOnly"/>. Such a
+    /// file can be read only through its custom index.
+    /// </summary>
+    public bool StandardIndexIsStub { get; init; }
+
     /// <summary>Total size of the filter block, in bytes.</summary>
     public ulong FilterSize { get; init; }
 
@@ -243,6 +250,7 @@ public sealed record TableProperties
             IndexKeyIsUserKey = NativeMethods.rocksdb_table_properties_index_key_is_user_key(props) != 0,
             IndexValueIsDeltaEncoded = NativeMethods.rocksdb_table_properties_index_value_is_delta_encoded(props) != 0,
             UdiIsPrimaryIndex = NativeMethods.rocksdb_table_properties_udi_is_primary_index(props) != 0,
+            StandardIndexIsStub = NativeMethods.rocksdb_table_properties_standard_index_is_stub(props) != 0,
             FilterSize = NativeMethods.rocksdb_table_properties_filter_size(props),
             RawKeySize = NativeMethods.rocksdb_table_properties_raw_key_size(props),
             RawValueSize = NativeMethods.rocksdb_table_properties_raw_value_size(props),

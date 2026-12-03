@@ -152,6 +152,35 @@ public sealed class IngestExternalFileOptions : RocksDbHandle
     }
 
     /// <summary>
+    /// When <c>true</c>, the ingestion fails, ingesting nothing, if any file is
+    /// already too old for the column family to keep without recompacting or
+    /// deleting it. Default is <c>false</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Since RocksDb 11.14 an ingested file keeps the creation time recorded
+    /// in it rather than taking the time of ingestion, so old data can be due
+    /// for periodic compaction, or with FIFO compaction for TTL deletion, as
+    /// soon as it lands. This rejects such files instead, for example so that
+    /// data a compaction filter should already have processed is never
+    /// published.
+    /// </para>
+    /// <para>
+    /// A file is too old when the age of its contents exceeds the effective
+    /// <see cref="DbOptions.PeriodicCompactionSeconds"/> under leveled
+    /// or universal compaction, or when the age of its newest data exceeds
+    /// <see cref="DbOptions.Ttl"/> under FIFO compaction. Nothing is
+    /// rejected while the applicable setting is 0, nor a file without a
+    /// recorded time.
+    /// </para>
+    /// </remarks>
+    public bool RejectTooOldFile
+    {
+        get => NativeMethods.rocksdb_ingestexternalfileoptions_get_reject_too_old_file(Handle) != 0;
+        set => NativeMethods.rocksdb_ingestexternalfileoptions_set_reject_too_old_file(Handle, value ? (byte)1 : (byte)0);
+    }
+
+    /// <summary>
     /// Number of threads used to open the incoming files. Higher values speed up
     /// ingesting many files at once.
     /// </summary>

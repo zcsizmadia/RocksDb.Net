@@ -35,6 +35,17 @@ public class ColumnFamilyExportImportTests
     }
 
     [Fact]
+    public void ImportColumnFamilyOptions_BoolProperties_RoundTrip()
+    {
+        using var options = new ImportColumnFamilyOptions();
+
+        BoolProperty.AssertRoundTripsIndependently(
+            options,
+            (nameof(options.MoveFiles), (o, v) => o.MoveFiles = v, o => o.MoveFiles),
+            (nameof(options.RejectTooOldFile), (o, v) => o.RejectTooOldFile = v, o => o.RejectTooOldFile));
+    }
+
+    [Fact]
     public void ExportColumnFamily_ProducesMetadataDescribingTheFiles()
     {
         using var dir = new TempDir();

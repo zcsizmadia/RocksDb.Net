@@ -79,6 +79,10 @@ public class TablePropertiesTests
         Assert.Equal("leveldb.BytewiseComparator", props.ComparatorName);
         Assert.False(string.IsNullOrEmpty(props.CompressionName));
 
+        // No user-defined index is configured, so the standard index is real.
+        Assert.False(props.UdiIsPrimaryIndex);
+        Assert.False(props.StandardIndexIsStub);
+
         // RocksDb records some internal properties of its own, so this map is
         // populated even with no user collector registered.
         Assert.NotEmpty(props.UserCollectedProperties);
