@@ -301,4 +301,47 @@ public class WalTests
 
         iter.CheckForError();
     }
+
+    /// <summary>
+    /// The exception the documentation promises, and the one the replication
+    /// guide relies on a caught-up replica never asking for.
+    /// </summary>
+    [Fact]
+    public void GetUpdatesSince_NotYetWritten_Throws()
+    {
+        using var db = new TempDb();
+        db.Db.Put("a", "1");
+
+        Assert.Throws<RocksDbException>(() => db.Db.GetUpdatesSince(db.Db.LatestSequenceNumber + 1));
+    }
+
+    /// <summary>
+    /// The documentation says a sequence number older than the retained log
+    /// does not reliably fail, and that the iterator can start later instead.
+    /// This is the case that makes checking each batch's sequence number
+    /// necessary.
+    /// </summary>
+    [Fact]
+    public void GetUpdatesSince_OlderThanTheRetainedLog_CanStartLater()
+    {
+        using var db = TempDb.OnDisk();
+
+        // No retention: each flush deletes the log it retires.
+        for (int i = 0; i < 3; i++)
+        {
+            db.Db.Put($"k{i}", "v");
+            db.Db.Flush();
+        }
+
+        db.Db.Put("last", "v");
+
+        using WalIterator iter = db.Db.GetUpdatesSince(1);
+
+        Assert.True(iter.IsValid());
+        (WriteBatch batch, ulong sequence) = iter.GetBatch();
+        using (batch)
+        {
+            Assert.True(sequence > 1);
+        }
+    }
 }

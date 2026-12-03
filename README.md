@@ -7,7 +7,7 @@ A modern C# wrapper for [RocksDb](https://rocksdb.org/), the high-performance em
 [![Build](https://github.com/zcsizmadia/RocksDb.Net/actions/workflows/build.yml/badge.svg)](https://github.com/zcsizmadia/RocksDb.Net/actions/workflows/build.yml)
 [![NuGet](https://img.shields.io/nuget/v/RocksDb.Net.svg)](https://www.nuget.org/packages/RocksDb.Net)
 [![Downloads](https://img.shields.io/nuget/dt/RocksDb.Net.svg)](https://www.nuget.org/packages/RocksDb.Net)
-[![.NET](https://img.shields.io/badge/.NET-8.0%20%7C%209.0%20%7C%2010.0-512BD4)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-8.0%20%7C%2010.0-512BD4)](https://dotnet.microsoft.com/)
 [![RocksDb](https://img.shields.io/badge/RocksDb-11.14.0-blue)](https://github.com/facebook/rocksdb/releases/tag/v11.14.0)
 [![License](https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-green)](https://github.com/zcsizmadia/RocksDb.Net/blob/main/LICENSE)
 
@@ -371,6 +371,7 @@ The [`Samples/`](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples) di
 | [BloomFilterSample](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples/BloomFilterSample) | Bloom and Ribbon filter policies |
 | [EventListenerSample](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples/EventListenerSample) | Observing database events |
 | [ReadOnlyAndSecondarySample](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples/ReadOnlyAndSecondarySample) | Read-only and secondary instances |
+| [ReplicationSample](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples/ReplicationSample) | A primary and a replica kept in step through the write-ahead log |
 | [TuningAndStatsSample](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples/TuningAndStatsSample) | Performance tuning and statistics |
 | [ObservabilitySample](https://github.com/zcsizmadia/RocksDb.Net/tree/main/Samples/ObservabilitySample) | Logging through `ILogger` and statistics as metrics |
 

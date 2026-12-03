@@ -256,11 +256,63 @@ public sealed unsafe class WriteBatch : RocksDbHandle
     // ── Raw data ─────────────────────────────────────────────────────────────
 
     /// <summary>Returns the serialized batch data as a byte array.</summary>
+    /// <remarks>
+    /// <see cref="FromData"/> turns the data back into a batch, in this process
+    /// or in another one.
+    /// </remarks>
     public unsafe byte[] GetData()
     {
         byte* ptr = NativeMethods.rocksdb_writebatch_data(Handle, out nuint size);
         return new ReadOnlySpan<byte>(ptr, checked((int)size)).ToArray();
     }
+
+    /// <summary>
+    /// Creates a batch from serialized batch data, as returned by
+    /// <see cref="GetData"/>.
+    /// </summary>
+    /// <param name="data">The serialized batch. RocksDb copies it.</param>
+    /// <returns>A new batch, which the caller must dispose.</returns>
+    /// <remarks>
+    /// <para>
+    /// This is how a batch crosses a process boundary: one side sends the
+    /// result of <see cref="GetData"/>, and the other rebuilds the batch and
+    /// writes it. A batch read from the write-ahead log with
+    /// <see cref="RocksDb.GetUpdatesSince"/> travels the same way, which is the
+    /// basis of replication. See the replication guide.
+    /// </para>
+    /// <para>
+    /// The data names column families by ID, not by name, so it writes to the
+    /// same families only in a database whose family IDs match, such as one
+    /// created from a checkpoint of the source.
+    /// </para>
+    /// <para>
+    /// RocksDb checks only the 12-byte header here. Data that is not a
+    /// serialized batch past that point fails when the batch is written, as a
+    /// <see cref="RocksDbException"/>.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="data"/> is shorter than a batch header.
+    /// </exception>
+    public static unsafe WriteBatch FromData(ReadOnlySpan<byte> data)
+    {
+        // RocksDb reads the count from bytes 8 to 11 without checking the
+        // length, so anything shorter would be read past its end.
+        if (data.Length < HeaderSize)
+        {
+            throw new ArgumentException(
+                $"Serialized batch data is at least {HeaderSize} bytes long; this is {data.Length}.",
+                nameof(data));
+        }
+
+        fixed (byte* ptr = data)
+        {
+            return new WriteBatch(NativeMethods.rocksdb_writebatch_create_from(ptr, (nuint)data.Length));
+        }
+    }
+
+    // WriteBatchInternal::kHeader: an 8-byte sequence number and a 4-byte count.
+    private const int HeaderSize = 12;
 
     /// <summary>
     /// Verifies the batch's internal checksums, catching corruption before the
